@@ -384,21 +384,12 @@ ${isSecondSideMode ? `   - Đây là LƯỢT CHỤP MẶT 2 để tìm HSD sau k
       };
 
       // Performance & Routing:
-      // When in side 2 (searching specifically for HSD OCR) or scanMode === 'EXPIRATION_FOCUS',
-      // prioritize gemini-3.1-flash-lite for ultra-fast, cost-efficient OCR.
-      const candidateModels = isSecondSideMode || scanMode === "EXPIRATION_FOCUS"
-        ? [
-            "gemini-3.1-flash-lite",
-            "gemini-2.5-flash",
-            "gemini-3.7-flash",
-            "gemini-flash-latest",
-          ]
-        : [
-            "gemini-3.1-flash-lite",
-            "gemini-2.5-flash",
-            "gemini-3.7-flash",
-            "gemini-flash-latest",
-          ];
+      // Primary models: gemini-flash-latest, gemini-2.5-flash, gemini-3.8-flash for fast and reliable multimodal OCR.
+      const candidateModels = [
+        "gemini-flash-latest",
+        "gemini-2.5-flash",
+        "gemini-3.8-flash",
+      ];
 
       let lastError: any = null;
       let parsedData: any = null;
