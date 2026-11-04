@@ -492,11 +492,46 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
         previousItemName: multiSideSession ? multiSideSession.item_name : undefined,
       };
 
-      const response = await fetch('/api/analyze-medicine', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+      let response: Response;
+      try {
+        response = await fetch('/api/analyze-medicine', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      } catch (networkErr) {
+        console.warn('Network request failed, auto-retrying once:', networkErr);
+        setLoadingStep('Đang thử kết nối lại cho Bác...');
+        await new Promise((r) => setTimeout(r, 1500));
+        response = await fetch('/api/analyze-medicine', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      }
+
+      let rawText = await response.text();
+
+      // If server returned 502/503/504 or HTML proxy error, auto-retry once after a brief pause
+      if (rawText.trim().startsWith('<') || response.status === 502 || response.status === 503 || response.status === 504) {
+        console.warn('Server busy or returned non-JSON, auto-retrying once...', response.status);
+        setLoadingStep('Máy chủ đang kết nối lại, Bác đợi thêm vài giây nhé ạ...');
+        await new Promise((r) => setTimeout(r, 2000));
+        try {
+          const retryRes = await fetch('/api/analyze-medicine', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const retryText = await retryRes.text();
+          if (!retryText.trim().startsWith('<')) {
+            response = retryRes;
+            rawText = retryText;
+          }
+        } catch (retryErr) {
+          console.warn('Retry failed:', retryErr);
+        }
+      }
 
       clearTimeout(step1);
       clearTimeout(step2);
@@ -504,11 +539,10 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
 
       let json: any = null;
       try {
-        const rawText = await response.text();
         json = JSON.parse(rawText);
       } catch (parseErr) {
-        console.warn('Failed to parse response JSON:', parseErr);
-        throw new Error('Máy chủ đang bận xử lý. Bác vui lòng đợi vài giây rồi bấm chụp lại ạ.');
+        console.warn('Failed to parse response JSON:', parseErr, 'Raw snippet:', rawText.slice(0, 150));
+        throw new Error('Đường truyền mạng bị gián đoạn. Bác vui lòng bấm chụp lại giúp cháu ạ.');
       }
 
       if (!response.ok || !json || !json.success || !json.data) {

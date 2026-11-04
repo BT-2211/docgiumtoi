@@ -1,7 +1,7 @@
 import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -148,17 +148,31 @@ QUY TẮC BẮT BỘC VỀ NGÀY THÁNG & HẠN SỬ DỤNG (CỰC KỲ QUAN TR�
   * Mẫu phát âm ngắn gọn (Thực phẩm): "Dạ chỉ thấy ngày sản xuất là [NSX], chưa rõ hạn dùng. Bác nhờ con cháu xem lại giúp ạ!"
   * Mẫu phát âm ngắn gọn (Thuốc): "Bác ơi, chỉ thấy ngày sản xuất là [NSX] chứ chưa rõ hạn dùng. Bác nhờ con cháu kiểm tra lại giúp ạ!"
 
-4. NẾU ẢNH BỊ MỜ / THIẾU TÊN SẢN PHẨM:
+4. QUY TẮC ĐẶC BIỆT KHI NSX VÀ HSD ĐƯỢC GHI LÀ "GHI TRÊN BAO BÌ" / "XEM TRÊN BAO BÌ" / "IN DƯỚI ĐÁY":
+- Rất nhiều sản phẩm (bánh kẹo, đồ hộp, sữa, chai lọ, mỹ phẩm, hộp thuốc) in sẵn trong bảng quy cách/thành phần dòng chữ:
+  * "NSX, HSD: xem trên bao bì" / "ghi trên bao bì" / "in trên bao bì"
+  * "NSX, HSD: xem dưới đáy hộp" / "xem đáy lon" / "in trên nắp" / "xem viền mép túi" / "xem cổ chai"
+  * "Best before: see packaging" / "See bottom of can" / "Printed on cap"
+- NẾU TRÊN ẢNH CHỈ CÓ DÒNG CHỮ CHỈ DẪN NÀY mà CHƯA THẤY dãy số in phun ngày tháng cụ thể:
+  + TUYỆT ĐỐI CẤM gán "Ghi trên bao bì" hoặc "Xem trên bao bì" làm ngày HSD thành công ("success").
+  + BẮT BUỘC gán:
+    * "status": "need_second_side"
+    * "expiry_date": "Xem trên bao bì / đáy hộp"
+    * "is_expired": false
+    * "safety_alert": "Bao bì ghi: Xem trên bao bì. Bác lật đáy hoặc nắp chụp tiếp ạ!"
+    * "speech_text": "Dạ bao bì ghi ngày in trên bao bì. Bác lật sang mặt đáy, nắp hộp hoặc viền túi rồi bấm chụp tiếp ở dưới để cháu đọc cho Bác ạ!"
+
+5. NẾU ẢNH BỊ MỜ / THIẾU TÊN SẢN PHẨM:
 - Nếu chỉ quay mặt hông/mặt đáy/gói lẻ không có tên thương hiệu sản phẩm: Hãy gán "status": "unclear" hoặc "need_second_side" và nhắc người dùng đưa mặt chính/mặt trước của sản phẩm vào khung hình.
 
-5. BẢO QUẢN & SAU KHI MỞ NẮP (SỮA THANH TRÙNG / ĐỒ TƯƠI):
+6. BẢO QUẢN & SAU KHI MỞ NẮP (SỮA THANH TRÙNG / ĐỒ TƯƠI):
 - Nếu quét thấy dòng chữ hướng dẫn sau khi mở nắp (Ví dụ: "Dùng trong 24 giờ sau khi mở nắp", "Dùng trong 3 ngày sau khi mở"):
   -> BẮT BỘC điền vào trường "after_opening_instruction".
   -> BẮT BỘC đọc kèm câu cảnh báo bảo quản này vào cuối câu trả lời (speech_text).
 - Mẫu câu phát âm:
   "Dạ sản phẩm này có hạn sử dụng đến ngày [Ngày/Tháng/Năm]. Lưu ý nếu Bác đã mở nắp rồi thì nên dùng hết trong [24 giờ / 3 ngày] và bảo quản tủ lạnh ạ."
 
-6. XỬ LÝ KHI CHỮ QUÁ NHỎ, MỜ HOẶC KHÔNG CHẮC CHẮN (PHẢI GIỮ THÔNG TIN TO & CONCISE):
+7. XỬ LÝ KHI CHỮ QUÁ NHỎ, MỜ HOẶC KHÔNG CHẮC CHẮN (PHẢI GIỮ THÔNG TIN TO & CONCISE):
 - Nếu thấy sản phẩm nhưng chữ in HSD/NSX quá nhỏ, mờ hoặc KHÔNG CHẮC CHẮN:
   + Gán "status": "unclear" hoặc "expiration_info.status": "UNCLEAR".
   + Speech_text PHẢI CỰC KỲ NGẮN GỌN (concise, dưới 20 từ): "Dạ chưa thấy rõ hạn sử dụng, Bác nhờ con cháu xem lại giúp ạ."
@@ -384,23 +398,21 @@ ${isSecondSideMode ? `   - Đây là LƯỢT CHỤP MẶT 2 để tìm HSD sau k
       };
 
       // Performance & Routing:
-      // Primary models: gemini-flash-latest, gemini-2.5-flash, gemini-3.8-flash for fast and reliable multimodal OCR.
+      // Multi-tier model routing: gemini-3.1-flash-lite, gemini-3.8-flash, gemini-flash-latest
       const candidateModels = [
-        "gemini-flash-latest",
-        "gemini-2.5-flash",
+        "gemini-3.1-flash-lite",
         "gemini-3.8-flash",
+        "gemini-flash-latest",
       ];
 
       let lastError: any = null;
       let parsedData: any = null;
 
       for (const modelName of candidateModels) {
-        try {
-          console.log(`Analyzing image with model: ${modelName}... (Step: ${step || 1}, Side2: ${isSecondSideMode})`);
-          const response = await ai.models.generateContent({
-            model: modelName,
-            contents: { parts: contents },
-            config: {
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          try {
+            console.log(`Analyzing image with model: ${modelName} (attempt ${attempt}/2)... (Step: ${step || 1}, Side2: ${isSecondSideMode})`);
+            const modelConfig: any = {
               systemInstruction: `Bạn là Trợ lý AI đọc chữ và hướng dẫn sử dụng sản phẩm dành cho người cao tuổi và người mắt kém tại Việt Nam.
 
 QUY TẮC TỐI CAO NẾU NHÌN THẤY THÔNG TIN (PRIORITY RULE):
@@ -419,9 +431,22 @@ QUY TẮC TỐI CAO NẾU NHÌN THẤY THÔNG TIN (PRIORITY RULE):
 Trả về JSON thuần theo đúng schema đã khai báo.`,
               responseMimeType: "application/json",
               responseSchema: responseSchemaConfig,
-              temperature: 0,
-            },
-          });
+            };
+            if (modelName === "gemini-3.8-flash") {
+              modelConfig.thinkingConfig = {
+                thinkingLevel: ThinkingLevel.LOW,
+              };
+            } else if (modelName === "gemini-3.1-flash-lite") {
+              modelConfig.thinkingConfig = {
+                thinkingLevel: ThinkingLevel.MINIMAL,
+              };
+            }
+
+            const response = await ai.models.generateContent({
+              model: modelName,
+              contents: { parts: contents },
+              config: modelConfig,
+            });
 
           const resultText = response.text?.trim();
           if (resultText) {
@@ -462,7 +487,7 @@ Trả về JSON thuần theo đúng schema đã khai báo.`,
             }
 
             const itemName = rawJson.item_name || (previousItemName || "Sản phẩm");
-            const isNeedSecondSide = status === "need_second_side" && !isPersonalItem;
+            let isNeedSecondSide = status === "need_second_side" && !isPersonalItem;
             let isIndividualPack = status === "individual_pack";
             const isCrossMismatch = status === "cross_product_mismatch";
 
@@ -538,16 +563,29 @@ Trả về JSON thuần theo đúng schema đã khai báo.`,
               isCalculated = false;
             }
 
-            // PRIORITY RULE: Nếu nhìn thấy HSD/NSX trên ảnh thì BẮT BUỘC xác nhận có HSD, không suy đoán gói nhỏ không có
-            if (isIndividualPack && rawExpiryDate && /\d{1,2}[\/\-\.]\d{2,4}/.test(rawExpiryDate)) {
-              isIndividualPack = false;
-              status = "success";
+            // Case C: Bao bì ghi "Xem trên bao bì / Ghi trên bao bì / In dưới đáy"
+            const isGenericPackagingDate = Boolean(
+              !isPersonalItem &&
+              (!rawExpiryDate || !/\d{1,2}[\/\-\.]\d{2,4}/.test(rawExpiryDate)) && (
+                /(xem|ghi|in)\s*(trên|dưới|ở)?\s*(bao\s*bì|đáy|nắp|thân|viền|mép)/i.test(rawExpiryDate) ||
+                /(xem|ghi|in)\s*(trên|dưới|ở)?\s*(bao\s*bì|đáy|nắp|thân|viền|mép)/i.test(textInPhun1) ||
+                /(nsx|hsd|exp|mfg).{0,30}(xem|ghi|in)\s*(trên|dưới|ở)?\s*(bao\s*bì|đáy|nắp|thân|viền|mép)/i.test(textChuNho) ||
+                /(see|printed)\s*(on|bottom|cap|packaging)/i.test(rawExpiryDate + " " + textChuNho)
+              )
+            );
+
+            if (isGenericPackagingDate) {
+              status = "need_second_side";
+              isNeedSecondSide = true;
+              rawExpiryDate = "Xem trên bao bì / đáy hộp";
+              calculatedExpiryDate = "";
+              isCalculated = false;
             }
 
             const expiryDate = isPersonalItem
               ? "Không áp dụng"
               : isNeedSecondSide
-              ? "Cần lật mặt sau/đáy"
+              ? (isGenericPackagingDate ? "Xem trên bao bì / đáy hộp" : "Cần lật mặt sau/đáy")
               : isIndividualPack
               ? (itemType === "MEDICINE" ? "Vỉ thuốc xé lẻ - Không có HSD" : "Gói bóc lẻ - Không ghi HSD")
               : (rawExpiryDate || "Không tìm thấy");
@@ -589,6 +627,8 @@ Trả về JSON thuần theo đúng schema đã khai báo.`,
             let safetyAlert = rawJson.safety_alert || "";
             if (isExpired) {
               safetyAlert = `CẢNH BÁO NGUY HIỂM: Sản phẩm ĐÃ HẾT HẠN SỬ DỤNG (${expiryDate})!`;
+            } else if (isGenericPackagingDate) {
+              safetyAlert = "Bao bì ghi: Xem trên bao bì. Bác lật đáy hoặc nắp chụp tiếp ạ!";
             } else if (isIndividualPack) {
               if (itemType === "MEDICINE") {
                 safetyAlert = "CẢNH BÁO ĐỎ: Vỉ thuốc xé lẻ không có thông tin hạn sử dụng. Tuyệt đối không nên uống nếu không nhớ ngày mua!";
@@ -609,6 +649,9 @@ Trả về JSON thuần theo đúng schema đã khai báo.`,
               } else {
                 speechText = `Dạ cháu chỉ thấy ngày sản xuất là ${rawDetectedMfg} chứ chưa thấy thông tin hạn sử dụng. Bác lật mặt khác bấm chụp lại hoặc nhờ con cháu kiểm tra giúp ạ!`;
               }
+            } else if (isGenericPackagingDate) {
+              const usagePart = rawJson.usage_summary || rawJson.usage_instructions ? ` ${rawJson.usage_summary || rawJson.usage_instructions}` : "";
+              speechText = `Dạ đây là ${itemName}.${usagePart} Bao bì ghi ngày in trên bao bì. Bác lật sang mặt đáy hoặc nắp hộp rồi bấm chụp tiếp ở dưới để cháu đọc cho Bác ạ!`;
             } else if (isUnclearStandaloneNumber && (!speechText || status === "unclear")) {
               speechText = `Dạ cháu tìm thấy dãy số ${textInPhun1} nhưng không có thông tin hạn sử dụng hay ngày sản xuất. Bác vui lòng xoay gói bánh tìm chữ hạn sử dụng hoặc đưa mặt trước lên giúp cháu ạ.`;
             } else if (!speechText) {
@@ -696,6 +739,8 @@ Trả về JSON thuần theo đúng schema đã khai báo.`,
                   ? "Không áp dụng hạn dùng"
                   : isCrossMismatch
                   ? "Chụp nhầm sản phẩm khác"
+                  : isGenericPackagingDate
+                  ? "Xem trên bao bì / đáy hộp"
                   : isNeedSecondSide
                   ? "Cần lật mặt sau / mặt đáy"
                   : isIndividualPack
@@ -712,6 +757,8 @@ Trả về JSON thuần theo đúng schema đã khai báo.`,
                   ? "Đồ dùng cá nhân"
                   : isCrossMismatch
                   ? "Vui lòng chụp lại đúng hộp"
+                  : isGenericPackagingDate
+                  ? "Lật mặt có in HSD"
                   : isNeedSecondSide
                   ? "Chưa thấy ngày HSD"
                   : isIndividualPack
@@ -724,13 +771,23 @@ Trả về JSON thuần theo đúng schema đã khai báo.`,
               },
             };
             console.log(`Successfully analyzed item (${itemType}) with status (${status}) using model: ${modelName}`);
-            break; // Successfully got parsed response!
+            break; // Successfully got parsed response, exit attempt loop
           }
         } catch (err: any) {
           lastError = err;
-          console.warn(`Model ${modelName} failed, failing over to next model:`, err?.message || err);
+          const errMsg = err?.message || String(err);
+          const isDemandSpike = errMsg.includes("503") || errMsg.includes("high demand") || errMsg.includes("UNAVAILABLE");
+          console.warn(`Model ${modelName} attempt ${attempt} failed:`, errMsg);
+          if (isDemandSpike && attempt < 2) {
+            console.log(`Pausing 1.5s before retrying ${modelName}...`);
+            await new Promise((r) => setTimeout(r, 1500));
+            continue;
+          }
+          break; // Move to next model
         }
       }
+      if (parsedData) break; // Exit candidateModels loop
+    }
 
       if (!parsedData) {
         // Clean error message for user
@@ -755,6 +812,7 @@ Trả về JSON thuần theo đúng schema đã khai báo.`,
         return res.status(503).json({
           success: false,
           error: userMessage,
+          debug: lastError?.message || String(lastError),
         });
       }
 
@@ -771,6 +829,17 @@ Trả về JSON thuần theo đúng schema đã khai báo.`,
       return res.status(500).json({
         success: false,
         error: friendlyError,
+      });
+    }
+  });
+
+  // Global error handler ensuring JSON responses instead of default HTML
+  app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    console.error("Express global error handler caught:", err);
+    if (!res.headersSent) {
+      res.status(err.status || 500).json({
+        success: false,
+        error: "Máy chủ đang xử lý. Bác vui lòng đợi vài giây rồi bấm thử lại ạ.",
       });
     }
   });

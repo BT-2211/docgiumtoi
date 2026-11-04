@@ -60,6 +60,15 @@ export const MedicineResultView: React.FC<MedicineResultViewProps> = ({
 
   // LẬT HỘP CHỈ ÁP DỤNG CHO ĐỒ Y TẾ / THUỐC HOẶC ĐỒ ĂN / HÀNG TIÊU DÙNG
   const isNeedSecondSide = result.status === 'need_second_side' && !isPersonalItem && (isMedicine || isConsumerGoods);
+  const isXemBaoBi = Boolean(
+    isNeedSecondSide && (
+      result.expiry_date?.toLowerCase().includes('bao bì') ||
+      result.safety_alert?.toLowerCase().includes('bao bì') ||
+      result.speech_text?.toLowerCase().includes('in trên bao bì') ||
+      result.speech_text?.toLowerCase().includes('xem trên bao bì') ||
+      result.expiration_info?.expiry_date_text?.toLowerCase().includes('bao bì')
+    )
+  );
   const isSuccess = (!result.status || result.status === 'success' || (result.status === 'need_second_side' && isPersonalItem));
   const isIndividualPack = result.status === 'individual_pack';
   const isCrossMismatch = result.status === 'cross_product_mismatch' || result.is_cross_mismatch;
@@ -313,11 +322,13 @@ export const MedicineResultView: React.FC<MedicineResultViewProps> = ({
           <div className="flex items-center gap-3 text-blue-800">
             <RotateCcw className="w-8 h-8 shrink-0 text-blue-600" strokeWidth={3} />
             <h3 className="text-2xl sm:text-3xl font-black uppercase tracking-tight">
-              CHƯA THẤY HẠN DÙNG TRÊN MẶT NÀY
+              {isXemBaoBi ? 'BAO BÌ GHI: XEM TRÊN BAO BÌ' : 'CHƯA THẤY HẠN DÙNG TRÊN MẶT NÀY'}
             </h3>
           </div>
           <p className="text-xl sm:text-2xl font-black text-blue-950 leading-snug">
-            Bác lật mặt sau hoặc mặt đáy rồi bấm chụp tiếp ở dưới ạ!
+            {isXemBaoBi
+              ? 'Bác lật mặt đáy, nắp hộp hoặc viền mép rồi bấm chụp tiếp ở dưới ạ!'
+              : 'Bác lật mặt sau hoặc mặt đáy rồi bấm chụp tiếp ở dưới ạ!'}
           </p>
         </div>
       )}
@@ -718,10 +729,12 @@ export const MedicineResultView: React.FC<MedicineResultViewProps> = ({
             >
               <div className="flex items-center justify-center gap-3">
                 <RefreshCw className="w-7 h-7 text-white" strokeWidth={2.75} />
-                <span>📸 LẬT HỘP & CHỤP MẶT SAU (TÌM HSD)</span>
+                <span>{isXemBaoBi ? '📸 LẬT ĐÁY / NẮP HỘP (TÌM HSD)' : '📸 LẬT HỘP & CHỤP MẶT SAU (TÌM HSD)'}</span>
               </div>
               <span className="text-sm font-semibold text-blue-100 normal-case tracking-normal">
-                (Giữ nguyên sản phẩm này để đối chiếu tìm ngày hết hạn)
+                {isXemBaoBi
+                  ? '(Chụp mặt đáy, nắp hộp hoặc viền mép có in phun ngày tháng)'
+                  : '(Giữ nguyên sản phẩm này để đối chiếu tìm ngày hết hạn)'}
               </span>
             </button>
 
