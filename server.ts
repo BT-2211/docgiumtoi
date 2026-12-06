@@ -59,6 +59,11 @@ async function startServer() {
     res.json({ status: "ok", app: "ĐọcGiùmTôi" });
   });
 
+  // Google Search Console verification file
+  app.get("/google131040c41829c0ec.html", (req, res) => {
+    res.type("text/html").send("google-site-verification: google131040c41829c0ec.html");
+  });
+
   // Vietnamese TTS Audio Proxy endpoint
   app.get("/api/tts", async (req, res) => {
     try {
