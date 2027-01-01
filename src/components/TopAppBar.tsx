@@ -2,7 +2,7 @@ import React from 'react';
 import { Volume2, VolumeX, Plus, Minus, Eye } from 'lucide-react';
 import { AppLanguage, SeniorSettings } from '../types';
 import { speechService } from '../services/speechService';
-import { APP_NAME, TRANSLATIONS } from '../i18n/translations';
+import { TRANSLATIONS } from '../i18n/translations';
 
 interface TopAppBarProps {
   settings: SeniorSettings;
@@ -64,7 +64,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
         </div>
         <div className="min-w-0">
           <h1 className="text-[13px] sm:text-xl md:text-2xl font-black text-white tracking-tight leading-none whitespace-nowrap">
-            {APP_NAME}
+            {t.appName}
           </h1>
           <p className="hidden sm:block text-xs text-white font-semibold mt-0.5 leading-tight truncate">
             {t.brandSubtitle}

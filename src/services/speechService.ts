@@ -268,8 +268,7 @@ class SpeechService {
             if (this.sessionId === session) {
               this.currentAudio = null;
               if (!this.isPaused && this.isSpeaking && !this.isMuted) {
-                this.currentSentenceIndex++;
-                this.playNextSentence(session);
+                this.speakWithWebSpeech(sentence, session);
               }
             }
           };
@@ -280,8 +279,7 @@ class SpeechService {
               if (directErr?.name === 'NotAllowedError') {
                 this.queuePendingSpeech();
               } else if (!this.isPaused && this.isSpeaking && !this.isMuted) {
-                this.currentSentenceIndex++;
-                this.playNextSentence(session);
+                this.speakWithWebSpeech(sentence, session);
               }
             }
           });
@@ -388,7 +386,11 @@ class SpeechService {
     this.isPaused = false;
     this.notify();
     if (this.currentAudio && this.currentAudio.paused) {
-      this.currentAudio.play();
+      this.currentAudio.play().catch((err) => {
+        if (err?.name === 'NotAllowedError') {
+          this.queuePendingSpeech();
+        }
+      });
     } else {
       this.playNextSentence(this.sessionId);
     }
@@ -446,7 +448,7 @@ class SpeechService {
       isSpeaking: this.isSpeaking,
       isPaused: this.isPaused,
       isMuted: this.isMuted,
-      voiceName: this.currentLang === 'en' ? 'English Voice' : 'Giọng Đọc Tiếng Việt Chuẩn',
+      voiceName: this.currentLang === 'en' ? 'English voice' : 'Giọng đọc Tiếng Việt chuẩn',
     };
   }
 
@@ -463,7 +465,7 @@ class SpeechService {
       if (!this.audioCtx) return;
 
       if (this.audioCtx.state === 'suspended') {
-        this.audioCtx.resume();
+        this.audioCtx.resume().catch(() => {});
       }
 
       const now = this.audioCtx.currentTime;

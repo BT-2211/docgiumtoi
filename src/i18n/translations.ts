@@ -1,8 +1,13 @@
 import { AppLanguage } from '../types';
 
 export const APP_NAME = 'HelpMeRead';
+export const APP_NAMES: Record<AppLanguage, string> = {
+  vi: 'ĐọcGiùmTôi',
+  en: 'HelpMeRead',
+};
 
 export interface Translations {
+  appName: string;
   htmlTitle: string;
   brandSubtitle: string;
   langSwitchAria: string;
@@ -87,6 +92,7 @@ export interface Translations {
     errorIdentify: string;
     errorGeneral: string;
     errorHighDemand: string;
+    errorInvalidFile: string;
     errorNotFoundSearch: string;
     errorSearchFailed: string;
     defaultProductName: string;
@@ -265,7 +271,8 @@ export interface Translations {
 
 export const TRANSLATIONS: Record<AppLanguage, Translations> = {
   vi: {
-    htmlTitle: 'HelpMeRead - Trợ lý đọc vỏ thuốc cho người cao tuổi',
+    appName: 'ĐọcGiùmTôi',
+    htmlTitle: 'ĐọcGiùmTôi - Trợ lý đọc vỏ thuốc cho người cao tuổi',
     brandSubtitle: 'Trợ lý đọc chữ & đồ dùng cho Bác',
     langSwitchAria: 'Chọn ngôn ngữ hiển thị và giọng đọc',
     langViButton: 'Tiếng Việt',
@@ -349,6 +356,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       errorIdentify: 'Không thể nhận diện được vỏ sản phẩm. Bác vui lòng thử chụp lại rõ nét hơn ạ.',
       errorGeneral: 'Lỗi khi đọc sản phẩm. Xin Bác chụp lại nơi đủ ánh sáng ạ.',
       errorHighDemand: 'Máy chủ đang có nhiều người cùng tra cứu. Bác vui lòng đợi vài giây rồi bấm "Thử lại" ạ.',
+      errorInvalidFile: 'Tệp này không phải hình ảnh. Bác vui lòng chọn ảnh JPG, PNG hoặc WebP ạ.',
       errorNotFoundSearch: 'Không tìm thấy sản phẩm.',
       errorSearchFailed: 'Lỗi khi tra cứu sản phẩm.',
       defaultProductName: 'Sản phẩm',
@@ -511,7 +519,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       speedFast: '⚡ Nhanh (1.25x)',
       speedFastDesc: 'Tiết kiệm thời gian',
       testVoiceBtn: 'Bấm nghe thử giọng đọc',
-      spokenIntro: 'Dạ thưa Bác! Cháu là trợ lý HelpMeRead. Cháu luôn sẵn sàng đọc to rõ ràng tên thuốc, công dụng, cách dùng và hạn sử dụng giúp Bác ạ.',
+      spokenIntro: 'Dạ thưa Bác! Cháu là trợ lý ĐọcGiùmTôi. Cháu luôn sẵn sàng đọc to rõ ràng tên thuốc, công dụng, cách dùng và hạn sử dụng giúp Bác ạ.',
       fontTitle: 'Cỡ chữ hiển thị',
       fontDesc: 'Chọn kích cỡ chữ phù hợp nhất với mắt của Bác:',
       fontMedium: 'Vừa',
@@ -524,11 +532,12 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       autoReadDesc: 'Tự động đọc hướng dẫn thuốc ngay sau khi chụp xong',
       autoReadAriaOn: 'Tắt tự động đọc to',
       autoReadAriaOff: 'Bật tự động đọc to',
-      aboutText: 'HelpMeRead được thiết kế với tình yêu thương dành cho ông bà, cha mẹ Việt Nam.',
+      aboutText: 'ĐọcGiùmTôi được thiết kế với tình yêu thương dành cho ông bà, cha mẹ Việt Nam.',
     },
     voiceName: 'Giọng đọc Tiếng Việt chuẩn',
   },
   en: {
+    appName: 'HelpMeRead',
     htmlTitle: 'HelpMeRead - Voice & camera label reader',
     brandSubtitle: 'Large-print & voice label reader',
     langSwitchAria: 'Choose display and voice language',
@@ -613,6 +622,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       errorIdentify: 'Could not read the package clearly. Please take a sharper photo.',
       errorGeneral: 'Could not read the item. Please take another photo in good light.',
       errorHighDemand: 'The server is busy right now. Please wait a few seconds and try again.',
+      errorInvalidFile: 'That file is not an image. Please choose a JPG, PNG, or WebP photo.',
       errorNotFoundSearch: 'Product not found.',
       errorSearchFailed: 'Could not look up that product.',
       defaultProductName: 'Product',

@@ -592,7 +592,17 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
       if (settings.soundFeedback) speechService.playFeedbackSound('alert');
 
       let message = err?.message || t.errorGeneral;
-      if (message.includes('high demand') || message.includes('503') || message.includes('UNAVAILABLE')) {
+      const lowerMsg = String(message).toLowerCase();
+      if (
+        err?.name === 'TypeError' ||
+        lowerMsg.includes('failed to fetch') ||
+        lowerMsg.includes('networkerror') ||
+        lowerMsg.includes('load failed') ||
+        lowerMsg.includes('network request failed') ||
+        (typeof navigator !== 'undefined' && navigator.onLine === false)
+      ) {
+        message = t.errorNetwork;
+      } else if (message.includes('high demand') || message.includes('503') || message.includes('UNAVAILABLE')) {
         message = t.errorHighDemand;
       } else if (message.startsWith('{') && message.includes('error')) {
         try {
@@ -603,7 +613,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
               : parsed.error.message;
           }
         } catch {
-          // keep sanitized
+          message = t.errorGeneral;
         }
       }
       onError(message);
@@ -690,7 +700,17 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
   // Handle uploaded file from device with compression
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+
+    const looksLikeImage =
+      file.type.startsWith('image/') ||
+      /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(file.name);
+    if (!looksLikeImage) {
+      if (settings.soundFeedback) speechService.playFeedbackSound('alert');
+      onError(t.errorInvalidFile);
+      return;
+    }
 
     try {
       const compressed = await compressImage(file, 1024, 0.8);
@@ -701,8 +721,16 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
       const reader = new FileReader();
       reader.onload = (event) => {
         const base64 = event.target?.result as string;
+        if (!base64 || typeof base64 !== 'string') {
+          onError(t.errorInvalidFile);
+          return;
+        }
         setCapturedImage(base64);
         processImagePayload(base64);
+      };
+      reader.onerror = () => {
+        if (settings.soundFeedback) speechService.playFeedbackSound('alert');
+        onError(t.errorInvalidFile);
       };
       reader.readAsDataURL(file);
     }
@@ -718,39 +746,58 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
   };
 
   // Search by text query
-  const handleTextSearch = (e: React.FormEvent) => {
+  const handleTextSearch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!textQuery.trim()) return;
+    const trimmedQuery = textQuery.trim();
+    if (!trimmedQuery || isLoading) return;
     setIsLoading(true);
-    setLoadingStep(t.loadingStepSearch(textQuery));
+    setLoadingStep(t.loadingStepSearch(trimmedQuery));
 
-    fetch('/api/analyze-medicine', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        textQuery: textQuery,
-        scanMode: scanMode,
-        language: lang,
-      }),
-    })
-      .then((res) => res.json())
-      .then((json) => {
-        if (!json.success || !json.data) {
-          throw new Error(json.error || t.errorNotFoundSearch);
-        }
-        if (settings.soundFeedback) speechService.playFeedbackSound('success');
-        stopCamera();
-        sessionStorage.removeItem(MULTI_SIDE_STORAGE_KEY);
-        setMultiSideSession(null);
-        onAnalysisSuccess(json.data);
-      })
-      .catch((err) => {
-        if (settings.soundFeedback) speechService.playFeedbackSound('alert');
-        onError(err.message || t.errorSearchFailed);
-      })
-      .finally(() => {
-        setIsLoading(false);
+    try {
+      const res = await fetch('/api/analyze-medicine', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          textQuery: trimmedQuery,
+          scanMode: scanMode,
+          language: lang,
+        }),
       });
+
+      const rawText = await res.text();
+      let json: any = null;
+      try {
+        json = JSON.parse(rawText);
+      } catch {
+        throw new Error(t.errorNetwork);
+      }
+
+      if (!res.ok || !json?.success || !json?.data) {
+        throw new Error(json?.error || t.errorNotFoundSearch);
+      }
+      if (settings.soundFeedback) speechService.playFeedbackSound('success');
+      stopCamera();
+      sessionStorage.removeItem(MULTI_SIDE_STORAGE_KEY);
+      setMultiSideSession(null);
+      onAnalysisSuccess(json.data);
+    } catch (err: any) {
+      if (settings.soundFeedback) speechService.playFeedbackSound('alert');
+      const msg = String(err?.message || '');
+      const lowerMsg = msg.toLowerCase();
+      if (
+        err?.name === 'TypeError' ||
+        lowerMsg.includes('failed to fetch') ||
+        lowerMsg.includes('networkerror') ||
+        lowerMsg.includes('load failed') ||
+        (typeof navigator !== 'undefined' && navigator.onLine === false)
+      ) {
+        onError(t.errorNetwork);
+      } else {
+        onError(msg || t.errorSearchFailed);
+      }
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (

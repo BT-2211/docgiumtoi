@@ -96,8 +96,8 @@ function convertUnambiguousNumericDates(text: string, lang: "vi" | "en", assumeD
     return match;
   });
 
-  // Month/Year MM/YYYY
-  out = out.replace(/\b(0?[1-9]|1[0-2])[\/\-\.](20\d{2})\b/g, (_m, mo, y) =>
+  // Month/Year MM/YYYY (avoid matching the tail of a 3-part date like 05/06/2027)
+  out = out.replace(/(?<![\d\/\-\.])(0?[1-9]|1[0-2])[\/\-\.](20\d{2})\b/g, (_m, mo, y) =>
     formatMonthYearWord(parseInt(mo, 10), parseInt(y, 10), lang)
   );
 
@@ -119,7 +119,9 @@ async function startServer() {
 
   // Health check endpoint
   app.get("/api/health", (req, res) => {
-    res.json({ status: "ok", app: "HelpMeRead" });
+    const lang = String(req.query.lang || "").toLowerCase();
+    const appName = lang === "en" ? "HelpMeRead" : lang === "vi" ? "ĐọcGiùmTôi" : "ĐọcGiùmTôi / HelpMeRead";
+    res.json({ status: "ok", app: appName });
   });
 
   // Google Search Console verification file
@@ -135,6 +137,9 @@ async function startServer() {
       const lang: "vi" | "en" = rawLang === "en" ? "en" : "vi";
       if (!text) {
         return res.status(400).send("Text is required");
+      }
+      if (text.length > 500) {
+        return res.status(400).send("Text is too long (max 500 characters)");
       }
 
       const encoded = encodeURIComponent(text);
@@ -166,14 +171,51 @@ async function startServer() {
     const reqLang: "vi" | "en" = String(req.body?.language || "vi").toLowerCase() === "en" ? "en" : "vi";
     const isEn = reqLang === "en";
     try {
-      const { imageBase64, mimeType = "image/jpeg", textQuery, scanMode, step, previousItemName } = req.body;
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const { imageBase64, mimeType = "image/jpeg", textQuery, scanMode, step, previousItemName } = body;
+      const cleanQuery = typeof textQuery === "string" ? textQuery.trim() : "";
+      const hasImageInput = typeof imageBase64 === "string" && imageBase64.trim().length > 0;
 
-      if (!imageBase64 && !textQuery) {
+      if (!hasImageInput && !cleanQuery) {
         return res.status(400).json({
+          success: false,
           error: isEn
             ? "Please provide a photo of the package or type a product name."
             : "Vui lòng cung cấp hình ảnh vỏ thuốc hoặc tên thuốc cần tra cứu.",
         });
+      }
+
+      let validatedBase64: string | null = null;
+      let validatedMimeType = typeof mimeType === "string" && /^image\/(jpeg|jpg|png|webp|gif|heic|heif)$/i.test(mimeType)
+        ? mimeType
+        : "image/jpeg";
+
+      if (hasImageInput) {
+        const trimmedImg = imageBase64.trim();
+        let rawB64 = trimmedImg;
+        if (trimmedImg.startsWith("data:")) {
+          const match = trimmedImg.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif|heic|heif));base64,(.+)$/i);
+          if (!match) {
+            return res.status(400).json({
+              success: false,
+              error: isEn
+                ? "Invalid image format. Please upload a JPG, PNG, or WebP photo."
+                : "Định dạng ảnh không hợp lệ. Bác vui lòng chọn ảnh JPG, PNG hoặc WebP ạ.",
+            });
+          }
+          validatedMimeType = match[1].toLowerCase() === "image/jpg" ? "image/jpeg" : match[1].toLowerCase();
+          rawB64 = match[2];
+        }
+        const compactB64 = rawB64.replace(/\s+/g, "");
+        if (compactB64.length < 16 || !/^[A-Za-z0-9+/]+=*$/.test(compactB64)) {
+          return res.status(400).json({
+            success: false,
+            error: isEn
+              ? "Invalid image data. Please take the photo again."
+              : "Dữ liệu hình ảnh không hợp lệ. Bác vui lòng chụp lại ạ.",
+          });
+        }
+        validatedBase64 = compactB64;
       }
 
       const ai = getAI();
@@ -242,7 +284,7 @@ MANDATORY DATE & EXPIRY RULES (CRITICAL):
    - Individual snack packet / cut pill blister with NO date printed: set "status": "individual_pack". For medicine warn strongly NOT to take it if purchase date is unknown. For food remind not to eat if old or spoiled.
    - Short safety alerts (under 15 words). Short spoken text (under 45 words). Always use plain English words "expiry date" and "manufacture date" in "speech_text" instead of abbreviations HSD/EXP/NSX/MFG.
 ` : `
-Bạn là Trợ lý AI HelpMeRead đọc chữ và kiểm tra Hạn Sử Dụng (HSD) dành riêng cho người cao tuổi và người mắt kém.
+Bạn là Trợ lý AI ĐọcGiùmTôi đọc chữ và kiểm tra Hạn Sử Dụng (HSD) dành riêng cho người cao tuổi và người mắt kém.
 Nhãn trên sản phẩm có thể viết bằng tiếng Việt, tiếng Anh hoặc cả hai.
 TOÀN BỘ KẾT QUẢ JSON PHẢI TRẢ VỀ BẰNG TIẾNG VIỆT RÕ RÀNG, DỄ HIỂU.
 
@@ -318,19 +360,17 @@ YÊU CẦU XỬ LÝ THEO TỪNG LOẠI ĐỒ VẬT VÀ TÌNH HUỐNG:
 
       const contents: any = [];
 
-      if (imageBase64) {
-        // Strip data:image/...;base64, if present
-        const base64Data = imageBase64.replace(/^data:image\/\w+;base64,/, "");
+      if (validatedBase64) {
         contents.push({
           inlineData: {
-            mimeType: mimeType,
-            data: base64Data,
+            mimeType: validatedMimeType,
+            data: validatedBase64,
           },
         });
       }
 
       contents.push({
-        text: prompt + (textQuery ? `\n${isEn ? "Additional user note" : "Ghi chú bổ sung từ người dùng"}: ${textQuery}` : ""),
+        text: prompt + (cleanQuery ? `\n${isEn ? "Additional user note" : "Ghi chú bổ sung từ người dùng"}: ${cleanQuery}` : ""),
       });
 
       const responseSchemaConfig = {
@@ -477,7 +517,7 @@ CRITICAL RULES:
 3. ALWAYS write and speak dates with the month as a word (e.g., "5 June 2027", "June 2027").
 4. If the date order is ambiguous (e.g. both first numbers <= 12 with no clue) OR the photo is blurry, set status="unclear", is_date_ambiguous=true, say so honestly, and NEVER guess.
 5. Only return status="need_second_side" when no date is printed on this side (or it only says "see packaging").`
-                : `Bạn là HelpMeRead, Trợ lý AI đọc chữ và hướng dẫn sử dụng sản phẩm dành cho người cao tuổi.
+                : `Bạn là ĐọcGiùmTôi, Trợ lý AI đọc chữ và hướng dẫn sử dụng sản phẩm dành cho người cao tuổi.
 Nhãn trên ảnh có thể bằng tiếng Việt hoặc tiếng Anh. Trả về JSON thuần bằng tiếng Việt đúng schema.
 
 QUY TẮC TỐI CAO:
@@ -1074,9 +1114,21 @@ QUY TẮC TỐI CAO:
   app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
     console.error("Express global error handler caught:", err);
     if (!res.headersSent) {
+      if (err?.type === "entity.parse.failed" || (err instanceof SyntaxError && (err as any)?.status === 400)) {
+        return res.status(400).json({
+          success: false,
+          error: "Dữ liệu gửi lên không đúng định dạng JSON. / Invalid JSON request body.",
+        });
+      }
+      if (err?.type === "entity.too.large" || err?.status === 413) {
+        return res.status(413).json({
+          success: false,
+          error: "Ảnh quá lớn. Bác vui lòng chụp hoặc chọn ảnh nhỏ hơn ạ. / Image is too large.",
+        });
+      }
       res.status(err.status || 500).json({
         success: false,
-        error: "Server is busy. Please wait a few seconds and try again.",
+        error: "Máy chủ đang bận, vui lòng thử lại sau vài giây ạ. / Server is busy. Please try again.",
       });
     }
   });
@@ -1097,7 +1149,7 @@ QUY TẮC TỐI CAO:
   }
 
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`HelpMeRead Server running on http://localhost:${PORT}`);
+    console.log(`ĐọcGiùmTôi / HelpMeRead Server running on http://localhost:${PORT}`);
   });
 }
 

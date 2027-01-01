@@ -40,8 +40,33 @@ export default function App() {
       const saved = localStorage.getItem(STORAGE_KEYS.SETTINGS);
       if (!saved) return DEFAULT_SETTINGS;
       const parsed = JSON.parse(saved);
-      const lang: AppLanguage = parsed?.language === 'en' ? 'en' : 'vi';
-      return { ...DEFAULT_SETTINGS, ...parsed, language: lang };
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return DEFAULT_SETTINGS;
+      }
+      const lang: AppLanguage = parsed.language === 'en' ? 'en' : 'vi';
+      const validScales = [1.0, 1.15, 1.3, 1.45];
+      const fontSizeScale = validScales.includes(Number(parsed.fontSizeScale))
+        ? Number(parsed.fontSizeScale)
+        : DEFAULT_SETTINGS.fontSizeScale;
+      const validRates = [0.75, 1.0, 1.25];
+      const speechRate = validRates.includes(Number(parsed.speechRate))
+        ? Number(parsed.speechRate)
+        : DEFAULT_SETTINGS.speechRate;
+      const autoReadSound =
+        typeof parsed.autoReadSound === 'boolean'
+          ? parsed.autoReadSound
+          : DEFAULT_SETTINGS.autoReadSound;
+      const soundFeedback =
+        typeof parsed.soundFeedback === 'boolean'
+          ? parsed.soundFeedback
+          : DEFAULT_SETTINGS.soundFeedback;
+      return {
+        autoReadSound,
+        speechRate,
+        fontSizeScale,
+        soundFeedback,
+        language: lang,
+      };
     } catch {
       return DEFAULT_SETTINGS;
     }
@@ -51,7 +76,17 @@ export default function App() {
   const [historyRecords, setHistoryRecords] = useState<ScannedRecord[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.HISTORY);
-      return saved ? JSON.parse(saved) : [];
+      if (!saved) return [];
+      const parsed = JSON.parse(saved);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (item: any) =>
+          item &&
+          typeof item === 'object' &&
+          typeof item.id === 'string' &&
+          item.result &&
+          typeof item.result === 'object'
+      );
     } catch {
       return [];
     }

@@ -99,8 +99,8 @@ export function formatNumericDatesForSpeech(text: string, lang: AppLanguage): st
     return match;
   });
 
-  // Month/Year only: MM/YYYY (avoid matching already-converted dates)
-  out = out.replace(/\b(0?[1-9]|1[0-2])[\/\-\.](20\d{2})\b/g, (_m, mo, y) => {
+  // Month/Year only: MM/YYYY (do not match the tail of a 3-part date like 05/06/2027)
+  out = out.replace(/(?<![\d\/\-\.])(0?[1-9]|1[0-2])[\/\-\.](20\d{2})\b/g, (_m, mo, y) => {
     return formatMonthYearWithWord(parseInt(mo, 10), parseInt(y, 10), lang);
   });
 
