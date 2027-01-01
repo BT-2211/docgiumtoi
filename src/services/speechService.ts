@@ -1,7 +1,9 @@
 /**
- * Speech Service chuẩn hóa 100% Tiếng Việt qua Google Translate TTS (tl=vi).
- * Đơn giản, tin cậy, không phụ thuộc Web Speech API trình duyệt.
+ * Bilingual Speech Service (Vietnamese & English) via Google Translate TTS proxy
+ * with Web Speech API fallback.
  */
+import { AppLanguage } from '../types';
+import { formatNumericDatesForSpeech } from '../utils/dateFormat';
 
 class SpeechService {
   private isSpeaking: boolean = false;
@@ -18,10 +20,13 @@ class SpeechService {
   private currentSentences: string[] = [];
   private currentSentenceIndex: number = 0;
   private currentRate: number = 1.0;
+  private currentLang: AppLanguage = 'vi';
   private currentAudio: HTMLAudioElement | null = null;
   private playbackTimer: any = null;
+  private pendingSpeech: { text: string; rate: number; lang: AppLanguage } | null = null;
+  private audioUnlocked: boolean = false;
 
-  // Prime and unlock browser audio on user gesture (e.g. clicking Capture)
+  // Prime and unlock browser audio on user gesture (e.g. clicking Capture or first tap)
   public primeAudio() {
     try {
       if (!this.audioCtx) {
@@ -31,7 +36,7 @@ class SpeechService {
         }
       }
       if (this.audioCtx && this.audioCtx.state === 'suspended') {
-        this.audioCtx.resume();
+        this.audioCtx.resume().catch(() => {});
       }
 
       if (!this.primedAudio) {
@@ -39,15 +44,32 @@ class SpeechService {
       }
       // Play a tiny silent data URI to unlock HTML5 Audio autoplay permissions
       this.primedAudio.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
-      this.primedAudio.play().catch(() => {});
+      const p = this.primedAudio.play();
+      if (p !== undefined) {
+        p.then(() => {
+          this.audioUnlocked = true;
+        }).catch(() => {});
+      }
     } catch (e) {
       console.warn('Audio prime error:', e);
+    }
+  }
+
+  public unlockOnFirstGesture() {
+    if (!this.audioUnlocked || (this.audioCtx && this.audioCtx.state === 'suspended')) {
+      this.primeAudio();
+    }
+    if (this.pendingSpeech && !this.isMuted) {
+      const pending = this.pendingSpeech;
+      this.pendingSpeech = null;
+      this.speak(pending.text, pending.rate, pending.lang);
     }
   }
 
   public setMuted(muted: boolean) {
     this.isMuted = muted;
     if (muted) {
+      this.pendingSpeech = null;
       this.stop();
     }
   }
@@ -70,28 +92,40 @@ class SpeechService {
     );
   }
 
-  public normalizeTextForSpeech(text: string): string {
+  public normalizeTextForSpeech(text: string, lang: AppLanguage = this.currentLang): string {
     if (!text) return '';
     let clean = text;
 
-    // 1. Chuẩn hóa các từ viết tắt HSD, NSX, EXP, MFG, HDSD thành câu chữ tự nhiên đầy đủ
+    if (lang === 'en') {
+      clean = clean
+        .replace(/\bHSD\b/gi, 'expiry date')
+        .replace(/\bEXP\b/gi, 'expiry date')
+        .replace(/\bBBE\b/gi, 'best before')
+        .replace(/\bNSX\b/gi, 'manufacture date')
+        .replace(/\bMFG\b/gi, 'manufacture date')
+        .replace(/\bMFD\b/gi, 'manufacture date')
+        .replace(/\bPROD\b/gi, 'manufacture date');
+      clean = formatNumericDatesForSpeech(clean, 'en');
+      clean = clean.replace(/\s+/g, ' ').trim();
+      return clean;
+    }
+
+    // Vietnamese normalization
     clean = clean
-      // HSD / EXP -> hạn sử dụng
       .replace(/\bHSD\b/gi, 'hạn sử dụng')
       .replace(/\bEXP\b/gi, 'hạn sử dụng')
       .replace(/\bBest\s*Before\b/gi, 'hạn sử dụng tốt nhất trước')
       .replace(/\bUse\s*By\b/gi, 'hạn sử dụng đến')
-      // NSX / MFG -> ngày sản xuất
       .replace(/\bNSX\b/gi, 'ngày sản xuất')
       .replace(/\bMFG\b/gi, 'ngày sản xuất')
+      .replace(/\bMFD\b/gi, 'ngày sản xuất')
       .replace(/\bPROD\b/gi, 'ngày sản xuất')
-      // HDSD -> hướng dẫn sử dụng
       .replace(/\bHDSD\b/gi, 'hướng dẫn sử dụng')
-      .replace(/\bKLT\b/gi, 'khối lượng tịnh')
-      // Chuẩn hóa định dạng ngày tháng như 25/12/2026 hay 12/2026 để đọc mượt mà
-      .replace(/(\d{1,2})\/(\d{1,2})\/(\d{4})/g, 'ngày $1 tháng $2 năm $3')
-      .replace(/(\d{1,2})\/(\d{4})/g, 'tháng $1 năm $2')
-      // Chuẩn hóa từ đệm lịch sự
+      .replace(/\bKLT\b/gi, 'khối lượng tịnh');
+
+    clean = formatNumericDatesForSpeech(clean, 'vi');
+
+    clean = clean
       .replace(/nhé\s+ạ/gi, 'ạ')
       .replace(/nhé\s+Bác/gi, 'Bác ạ')
       .replace(/Bác\s+nhé/gi, 'Bác ạ')
@@ -101,9 +135,9 @@ class SpeechService {
     return clean;
   }
 
-  private splitIntoSentences(text: string): string[] {
+  private splitIntoSentences(text: string, lang: AppLanguage): string[] {
     if (!text) return [];
-    let clean = this.normalizeTextForSpeech(text);
+    let clean = this.normalizeTextForSpeech(text, lang);
     const parts = clean.split(/(?<=[.!?:\n])\s+/);
     const result: string[] = [];
 
@@ -124,7 +158,7 @@ class SpeechService {
     return result.length > 0 ? result : [clean];
   }
 
-  public speak(text: string, rate = 0.85) {
+  public speak(text: string, rate = 0.85, lang: AppLanguage = this.currentLang) {
     if (!text || text.trim().length === 0) return;
     if (this.isMuted) return;
 
@@ -133,11 +167,13 @@ class SpeechService {
     this.sessionId++;
     const currentSession = this.sessionId;
 
+    this.currentLang = lang === 'en' ? 'en' : 'vi';
     this.currentRate = rate || 0.85;
-    this.currentSentences = this.splitIntoSentences(text);
+    this.currentSentences = this.splitIntoSentences(text, this.currentLang);
     this.currentSentenceIndex = 0;
     this.isSpeaking = true;
     this.isPaused = false;
+    this.pendingSpeech = null;
     this.notify();
 
     this.playNextSentence(currentSession);
@@ -164,9 +200,10 @@ class SpeechService {
 
     const sentence = this.currentSentences[this.currentSentenceIndex];
     const encodedText = encodeURIComponent(sentence);
+    const lang = this.currentLang;
 
-    // Dùng đường dẫn Google TTS Tiếng Việt chuẩn 100% qua proxy server
-    const audioUrl = `/api/tts?text=${encodedText}`;
+    // Bilingual Google TTS proxy (vi or en)
+    const audioUrl = `/api/tts?text=${encodedText}&lang=${lang}`;
 
     try {
       if (this.currentAudio) {
@@ -210,7 +247,7 @@ class SpeechService {
       audio.onerror = () => {
         // Fallback đường dẫn trực tiếp Google nếu Proxy /api/tts lỗi
         if (this.sessionId === session && this.currentAudio === audio) {
-          const directUrl = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodedText}&tl=vi&client=tw-ob`;
+          const directUrl = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodedText}&tl=${lang}&client=tw-ob`;
           const directAudio = new Audio(directUrl);
           this.currentAudio = directAudio;
           directAudio.playbackRate = rate;
@@ -237,10 +274,12 @@ class SpeechService {
             }
           };
 
-          directAudio.play().catch(() => {
+          directAudio.play().catch((directErr) => {
             if (this.sessionId === session) {
               this.currentAudio = null;
-              if (!this.isPaused && this.isSpeaking && !this.isMuted) {
+              if (directErr?.name === 'NotAllowedError') {
+                this.queuePendingSpeech();
+              } else if (!this.isPaused && this.isSpeaking && !this.isMuted) {
                 this.currentSentenceIndex++;
                 this.playNextSentence(session);
               }
@@ -251,14 +290,22 @@ class SpeechService {
 
       const playPromise = audio.play();
       if (playPromise !== undefined) {
-        playPromise.catch((err) => {
-          console.warn('Lỗi autoplay audio proxy, chuyển sang WebSpeech/Direct:', err);
-          if (this.sessionId === session && this.currentAudio === audio) {
-            this.currentAudio = null;
-            // Immediate fallback to Web Speech API to guarantee elderly user hears audio
-            this.speakWithWebSpeech(sentence, session);
-          }
-        });
+        playPromise
+          .then(() => {
+            this.audioUnlocked = true;
+          })
+          .catch((err) => {
+            console.warn('Lỗi autoplay audio proxy, chuyển sang WebSpeech/Direct:', err);
+            if (this.sessionId === session && this.currentAudio === audio) {
+              this.currentAudio = null;
+              if (err?.name === 'NotAllowedError') {
+                this.queuePendingSpeech();
+                return;
+              }
+              // Immediate fallback to Web Speech API to guarantee elderly user hears audio
+              this.speakWithWebSpeech(sentence, session);
+            }
+          });
       }
     } catch (err) {
       console.warn('Audio initialization error:', err);
@@ -280,15 +327,20 @@ class SpeechService {
     try {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(sentence);
-      utterance.lang = 'vi-VN';
+      const isEn = this.currentLang === 'en';
+      utterance.lang = isEn ? 'en-US' : 'vi-VN';
       utterance.rate = this.currentRate || 0.9;
 
       const voices = window.speechSynthesis.getVoices();
-      const viVoice = voices.find(
-        (v) => v.lang.toLowerCase().includes('vi') || v.lang.toLowerCase().includes('vn')
-      );
-      if (viVoice) {
-        utterance.voice = viVoice;
+      const matchedVoice = isEn
+        ? voices.find((v) => v.lang.toLowerCase().startsWith('en-us')) ||
+          voices.find((v) => v.lang.toLowerCase().startsWith('en-gb')) ||
+          voices.find((v) => v.lang.toLowerCase().startsWith('en'))
+        : voices.find(
+            (v) => v.lang.toLowerCase().includes('vi') || v.lang.toLowerCase().includes('vn')
+          );
+      if (matchedVoice) {
+        utterance.voice = matchedVoice;
       }
 
       utterance.onend = () => {
@@ -342,8 +394,23 @@ class SpeechService {
     }
   }
 
+  private queuePendingSpeech() {
+    const remaining = this.currentSentences.slice(this.currentSentenceIndex).join(' ').trim();
+    if (remaining && !this.isMuted) {
+      this.pendingSpeech = {
+        text: remaining,
+        rate: this.currentRate,
+        lang: this.currentLang,
+      };
+    }
+    this.isSpeaking = false;
+    this.isPaused = false;
+    this.notify();
+  }
+
   public stop() {
     this.sessionId++; // Invalidate all pending callbacks from prior sessions
+    this.pendingSpeech = null;
     if (this.playbackTimer) {
       clearTimeout(this.playbackTimer);
       this.playbackTimer = null;
@@ -361,7 +428,7 @@ class SpeechService {
     this.notify();
   }
 
-  public togglePlayPause(text: string, rate = 0.85) {
+  public togglePlayPause(text: string, rate = 0.85, lang: AppLanguage = this.currentLang) {
     if (this.isMuted) return;
     if (this.isSpeaking) {
       if (this.isPaused) {
@@ -370,7 +437,7 @@ class SpeechService {
         this.pause();
       }
     } else {
-      this.speak(text, rate);
+      this.speak(text, rate, lang);
     }
   }
 
@@ -379,7 +446,7 @@ class SpeechService {
       isSpeaking: this.isSpeaking,
       isPaused: this.isPaused,
       isMuted: this.isMuted,
-      voiceName: 'Giọng Đọc Tiếng Việt Chuẩn',
+      voiceName: this.currentLang === 'en' ? 'English Voice' : 'Giọng Đọc Tiếng Việt Chuẩn',
     };
   }
 

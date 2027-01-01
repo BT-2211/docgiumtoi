@@ -19,7 +19,7 @@ Health Risks: Misreading expiry dates or taking the wrong dosage poses direct he
 Loss of Independence: Seniors often rely on family members just to read basic labels ("Can you check the expiry date on this for me?").
 
 3. Solution
-DocGiumToi keeps interactions extremely simple, safe, and voice-first:
+HelpMeRead keeps interactions extremely simple, safe, and voice-first:
 
 1-Tap Scan: Seniors tap a single massive button on screen to snap a photo of a medicine box or food label.
 

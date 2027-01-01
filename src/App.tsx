@@ -10,15 +10,17 @@ import { CameraScanner } from './components/CameraScanner';
 import { MedicineResultView } from './components/MedicineResultView';
 import { HistoryView } from './components/HistoryView';
 import { SettingsView } from './components/SettingsView';
-import { AppTab, MedicineAnalysisResult, ScannedRecord, SeniorSettings } from './types';
+import { AppLanguage, AppTab, MedicineAnalysisResult, ScannedRecord, SeniorSettings } from './types';
 import { AlertTriangle, X } from 'lucide-react';
 import { speechService } from './services/speechService';
+import { TRANSLATIONS } from './i18n/translations';
 
 const DEFAULT_SETTINGS: SeniorSettings = {
   autoReadSound: true,
   speechRate: 1.0,
   fontSizeScale: 1.0,
   soundFeedback: true,
+  language: 'vi',
 };
 
 const STORAGE_KEYS = {
@@ -36,7 +38,10 @@ export default function App() {
   const [settings, setSettings] = useState<SeniorSettings>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.SETTINGS);
-      return saved ? { ...DEFAULT_SETTINGS, ...JSON.parse(saved) } : DEFAULT_SETTINGS;
+      if (!saved) return DEFAULT_SETTINGS;
+      const parsed = JSON.parse(saved);
+      const lang: AppLanguage = parsed?.language === 'en' ? 'en' : 'vi';
+      return { ...DEFAULT_SETTINGS, ...parsed, language: lang };
     } catch {
       return DEFAULT_SETTINGS;
     }
@@ -76,10 +81,43 @@ export default function App() {
     speechService.setMuted(!settings.autoReadSound);
   }, [settings.autoReadSound]);
 
+  // Sync document language and tab title
+  const currentLang: AppLanguage = settings.language === 'en' ? 'en' : 'vi';
+  const t = TRANSLATIONS[currentLang];
+
+  useEffect(() => {
+    document.documentElement.lang = currentLang;
+    document.title = t.htmlTitle;
+  }, [currentLang, t.htmlTitle]);
+
+  // Unlock browser audio on first user tap/key gesture and play any blocked speech
+  useEffect(() => {
+    const unlockAudio = () => {
+      speechService.unlockOnFirstGesture();
+    };
+    window.addEventListener('pointerdown', unlockAudio, { capture: true, passive: true });
+    window.addEventListener('touchstart', unlockAudio, { capture: true, passive: true });
+    window.addEventListener('keydown', unlockAudio, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio, { capture: true });
+      window.removeEventListener('touchstart', unlockAudio, { capture: true });
+      window.removeEventListener('keydown', unlockAudio, { capture: true });
+    };
+  }, []);
+
   // Stop any reading immediately when switching tabs
   useEffect(() => {
     speechService.stop();
   }, [activeTab]);
+
+  const handleSelectLanguage = (lang: AppLanguage) => {
+    if (lang === currentLang) return;
+    speechService.stop();
+    handleUpdateSettings({ language: lang });
+    if (settings.soundFeedback) {
+      speechService.playFeedbackSound('beep');
+    }
+  };
 
   // Persist history
   const saveRecordToHistory = (result: MedicineAnalysisResult, imagePreview?: string) => {
@@ -164,26 +202,32 @@ export default function App() {
     <div
       className="min-h-screen bg-[#FDFBF7] text-[#1A1A1A] flex flex-col font-sans select-none"
     >
-      {/* Top App Bar with sound toggle and font scaling */}
-      <TopAppBar settings={settings} onUpdateSettings={handleUpdateSettings} />
+      {/* Top App Bar with font scaling, VI/EN toggle, and sound toggle */}
+      <TopAppBar
+        settings={settings}
+        onUpdateSettings={handleUpdateSettings}
+        onSelectLanguage={handleSelectLanguage}
+      />
 
       {/* Main Content Area */}
-      <main className="flex-1 w-full pt-[96px] pb-[96px] flex flex-col items-center">
+      <main className="flex-1 w-full pt-[68px] sm:pt-[76px] pb-[72px] sm:pb-[78px] flex flex-col items-center">
         {/* Error Toast Alert */}
         {errorMessage && (
-          <div className="w-full max-w-2xl px-4 pt-2">
-            <div className="bg-red-50 border-2 border-red-300 text-red-800 p-5 rounded-[24px] flex items-start justify-between gap-3 shadow-lg">
+          <div className="w-full max-w-2xl px-3 sm:px-4 pt-2">
+            <div className="bg-red-50 border-2 border-red-400 text-red-900 p-4 rounded-[20px] flex items-start justify-between gap-3 shadow-md">
               <div className="flex items-start gap-3">
-                <AlertTriangle className="w-8 h-8 text-red-600 shrink-0" strokeWidth={2.75} />
+                <AlertTriangle className="w-7 h-7 text-red-700 shrink-0" strokeWidth={2.75} />
                 <div>
-                  <h4 className="text-xl font-black uppercase text-red-700">Lưu ý từ trợ lý:</h4>
-                  <p className="text-lg text-red-800 font-bold mt-0.5">{errorMessage}</p>
+                  <h4 className="text-lg font-black text-red-800">{t.assistantNoticeHeading}</h4>
+                  <p className="text-base text-red-900 font-bold mt-0.5">{errorMessage}</p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setErrorMessage(null)}
-                className="text-red-500 hover:text-red-800 p-1"
-                title="Đóng thông báo"
+                className="text-red-700 hover:text-red-950 p-1 cursor-pointer"
+                title={t.closeNoticeTitle}
+                aria-label={t.closeNoticeTitle}
               >
                 <X className="w-6 h-6" />
               </button>
@@ -222,7 +266,7 @@ export default function App() {
       </main>
 
       {/* Bottom Navigation Bar */}
-      <BottomNavBar activeTab={activeTab} onSelectTab={handleSelectTab} />
+      <BottomNavBar activeTab={activeTab} language={currentLang} onSelectTab={handleSelectTab} />
     </div>
   );
 }

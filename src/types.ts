@@ -68,11 +68,13 @@ export interface ScannedRecord {
 }
 
 export type AppTab = 'camera' | 'history' | 'settings';
+export type AppLanguage = 'vi' | 'en';
 
 export interface SeniorSettings {
   autoReadSound: boolean;
   speechRate: number; // 0.85 = Chậm rãi, 1.0 = Vừa phải
   fontSizeScale: number; // 1.0 = Chuẩn, 1.15 = Lớn, 1.3 = Rất lớn
   soundFeedback: boolean;
+  language: AppLanguage; // 'vi' (default) | 'en'
 }
 

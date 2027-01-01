@@ -13,8 +13,9 @@ import {
   Lock,
   RefreshCw,
 } from 'lucide-react';
-import { SeniorSettings } from '../types';
+import { AppLanguage, SeniorSettings } from '../types';
 import { speechService } from '../services/speechService';
+import { TRANSLATIONS } from '../i18n/translations';
 
 interface SettingsViewProps {
   settings: SeniorSettings;
@@ -25,6 +26,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   onUpdateSettings,
 }) => {
+  const lang: AppLanguage = settings.language === 'en' ? 'en' : 'vi';
+  const t = TRANSLATIONS[lang].settings;
   // Camera permission states in Settings
   const [cameraPermissionStatus, setCameraPermissionStatus] = useState<'granted' | 'denied' | 'prompt' | 'unknown'>('unknown');
   const [isTestingCamera, setIsTestingCamera] = useState<boolean>(false);
@@ -100,20 +103,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
         setCameraPermissionStatus('denied');
-        setCameraErrorMessage('Quyền máy ảnh đang bị từ chối hoặc bị trình duyệt chặn.');
+        setCameraErrorMessage(t.camErrDenied);
       } else if (err?.name === 'NotFoundError' || err?.name === 'DevicesNotFoundError') {
-        setCameraErrorMessage('Không tìm thấy thiết bị máy ảnh trên máy này.');
+        setCameraErrorMessage(t.camErrNotFound);
       } else {
-        setCameraErrorMessage('Không thể mở máy ảnh. Vui lòng kiểm tra lại quyền truy cập.');
+        setCameraErrorMessage(t.camErrUnknown);
       }
     }
   };
 
   const handleTestVoice = () => {
     speechService.stop();
-    const testText =
-      'Dạ thưa Bác! Cháu là trợ lý Đọc Giùm Tôi. Cháu luôn sẵn sàng đọc to rõ ràng tên thuốc, công dụng, cách dùng và hạn sử dụng giúp Bác ạ.';
-    speechService.speak(testText, settings.speechRate);
+    speechService.speak(t.spokenIntro, settings.speechRate, lang);
   };
 
   const handleRateChange = (rate: number) => {
@@ -125,18 +126,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   return (
-    <div className="w-full max-w-2xl mx-auto flex flex-col gap-6 pb-28 pt-2 px-3 sm:px-4">
+    <div className="w-full max-w-2xl mx-auto flex flex-col gap-5 pb-6 pt-3 px-3 sm:px-4">
       {/* Header */}
-      <div className="bg-white border-4 border-[#E65F2B]/15 p-6 rounded-[32px] sm:rounded-[36px] flex items-center gap-4 shadow-xl shadow-orange-500/5">
-        <div className="w-12 h-12 rounded-[18px] bg-[#E65F2B]/10 text-[#E65F2B] flex items-center justify-center font-black">
+      <div className="bg-white border-4 border-[#C2410C]/20 p-5 sm:p-6 rounded-[28px] sm:rounded-[34px] flex items-center gap-4 shadow-md">
+        <div className="w-12 h-12 rounded-[18px] bg-orange-100 text-[#C2410C] flex items-center justify-center font-black shrink-0">
           <Settings className="w-7 h-7" strokeWidth={2.75} />
         </div>
         <div>
-          <h2 className="text-2xl sm:text-3xl font-black text-[#1A1A1A] tracking-tight uppercase">
-            Cài Đặt Trợ Lý
+          <h2 className="text-2xl sm:text-3xl font-black text-[#1A1A1A] tracking-tight">
+            {t.title}
           </h2>
-          <p className="text-sm sm:text-base font-bold text-gray-500 mt-0.5">
-            Cấp quyền máy ảnh, chỉnh cỡ chữ và tốc độ đọc sao cho Bác dễ dùng nhất
+          <p className="text-sm sm:text-base font-bold text-gray-700 mt-0.5">
+            {t.subtitle}
           </p>
         </div>
       </div>
@@ -144,37 +145,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* CAMERA PERMISSION & ACCESS MANAGEMENT CARD */}
       <div
         id="card-camera-permission-settings"
-        className="bg-white border-2 border-gray-200/90 p-6 sm:p-7 rounded-[32px] flex flex-col gap-4 shadow-xs"
+        className="bg-white border-2 border-gray-300 p-5 sm:p-7 rounded-[28px] flex flex-col gap-4 shadow-xs"
       >
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3 text-[#1A1A1A]">
-            <Camera className="w-7 h-7 text-[#E65F2B]" strokeWidth={2.75} />
-            <h3 className="text-2xl font-black uppercase tracking-tight">Quyền Máy Ảnh (Camera)</h3>
+            <Camera className="w-7 h-7 text-[#C2410C]" strokeWidth={2.75} />
+            <h3 className="text-xl sm:text-2xl font-black tracking-tight">{t.cameraTitle}</h3>
           </div>
 
           <span
-            className={`text-xs font-black px-3 py-1.5 rounded-full uppercase flex items-center gap-1.5 ${
+            className={`text-xs font-black px-3 py-1.5 rounded-full flex items-center gap-1.5 ${
               cameraPermissionStatus === 'granted'
-                ? 'bg-[#E6F4EA] text-[#137333] border border-[#34A853]/40'
+                ? 'bg-[#E6F4EA] text-[#137333] border border-[#34A853]'
                 : cameraPermissionStatus === 'denied'
-                ? 'bg-red-50 text-red-700 border border-red-200'
-                : 'bg-orange-50 text-[#E65F2B] border border-orange-200'
+                ? 'bg-red-50 text-red-800 border border-red-300'
+                : 'bg-orange-100 text-[#9A3412] border border-orange-300'
             }`}
           >
             {cameraPermissionStatus === 'granted' ? (
               <>
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>ĐÃ CẤP QUYỀN</span>
+                <span>{t.permGranted}</span>
               </>
             ) : cameraPermissionStatus === 'denied' ? (
               <>
                 <CameraOff className="w-3.5 h-3.5" />
-                <span>BỊ TỪ CHỐI</span>
+                <span>{t.permDenied}</span>
               </>
             ) : (
               <>
                 <AlertTriangle className="w-3.5 h-3.5" />
-                <span>CHƯA CẤP QUYỀN</span>
+                <span>{t.permPending}</span>
               </>
             )}
           </span>
@@ -182,7 +183,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         {/* Short, clear, high-contrast description (min 16px) */}
         <p className="text-base sm:text-lg font-bold text-[#1A1A1A] leading-relaxed">
-          Máy ảnh giúp Bác chụp và đọc thông tin trên vỏ thuốc.
+          {t.cameraDesc}
         </p>
 
         {/* Error / Denied message with instructions if permission was rejected */}
@@ -195,11 +196,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="bg-white/90 p-3 rounded-[16px] text-sm font-semibold text-gray-800 flex flex-col gap-1 border border-red-100">
               <p className="font-bold flex items-center gap-1.5 text-red-800">
                 <Lock className="w-4 h-4 text-red-600" />
-                <span>Cách mở lại quyền nếu bị chặn trên trình duyệt:</span>
+                <span>{t.camHowToUnlockTitle}</span>
               </p>
-              <p>1. Bấm vào biểu tượng ổ khóa 🔒 hoặc biểu tượng camera 📷 trên thanh địa chỉ web.</p>
-              <p>2. Chọn <strong>"Quyền trang web"</strong> (Site settings) hoặc tìm mục <strong>"Máy ảnh"</strong>.</p>
-              <p>3. Đổi sang <strong>"Cho phép" (Allow)</strong> rồi bấm nút màu cam bên dưới để thử lại.</p>
+              <p>{t.camStep1}</p>
+              <p>{t.camStep2}</p>
+              <p>{t.camStep3}</p>
             </div>
           </div>
         )}
@@ -212,64 +213,67 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           >
             <CheckCircle2 className="w-6 h-6 text-[#137333] shrink-0" />
             <span className="text-base sm:text-lg font-bold text-gray-700">
-              Máy ảnh đã sẵn sàng hoạt động
+              {t.camReadyText}
             </span>
           </div>
         ) : (
           <button
             id="btn-request-camera-permission"
+            type="button"
             onClick={handleRequestAndTestCamera}
-            className="w-full min-h-[64px] bg-[#E65F2B] hover:bg-[#d85320] text-white font-black text-xl rounded-[22px] flex items-center justify-center gap-3 active:scale-95 transition-all shadow-lg shadow-orange-500/25 uppercase tracking-wide cursor-pointer"
+            className="w-full min-h-[60px] bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-lg sm:text-xl rounded-[20px] flex items-center justify-center gap-3 active:scale-95 transition-all shadow-md cursor-pointer"
           >
             {isTestingCamera ? (
               <>
                 <RefreshCw className="w-6 h-6 animate-spin" />
-                <span>ĐANG KÍCH HOẠT MÁY ẢNH...</span>
+                <span>{t.camActivatingBtn}</span>
               </>
             ) : (
               <>
                 <Camera className="w-7 h-7 stroke-[2.75]" />
-                <span>CHO PHÉP MỞ MÁY ẢNH</span>
+                <span>{t.camAllowBtn}</span>
               </>
             )}
           </button>
         )}
       </div>
 
-      {/* 1. TỐC ĐỘ GIỌNG ĐỌC TIẾNG VIỆT (3 MỨC LỰA CHỌN) */}
-      <div className="bg-white border-2 border-gray-200/90 p-6 sm:p-7 rounded-[32px] flex flex-col gap-4 shadow-xs">
+      {/* 1. VOICE SPEED (3 OPTIONS) */}
+      <div className="bg-white border-2 border-gray-300 p-5 sm:p-7 rounded-[28px] flex flex-col gap-4 shadow-xs">
         <div className="flex items-center gap-3 text-[#1A1A1A]">
           <Volume2 className="w-7 h-7 text-[#137333]" strokeWidth={2.75} />
-          <h3 className="text-2xl font-black uppercase tracking-tight">Tốc Độ Giọng Đọc</h3>
+          <h3 className="text-xl sm:text-2xl font-black tracking-tight">{t.speedTitle}</h3>
         </div>
 
-        <p className="text-base sm:text-lg font-bold text-gray-600">
-          Giọng đọc Tiếng Việt chuẩn 100%. Chọn tốc độ đọc phù hợp với tai của Bác:
+        <p className="text-base sm:text-lg font-bold text-gray-800">
+          {t.speedDesc}
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {[
-            { rate: 0.75, label: '🐢 Chậm (0.75x)', desc: 'Rất chậm, rõ từng chữ' },
-            { rate: 1.0, label: '🚶 Vừa (1.0x)', desc: 'Chuẩn, dễ nghe (Khuyên dùng)' },
-            { rate: 1.25, label: '⚡ Nhanh (1.25x)', desc: 'Tiết kiệm thời gian' },
+            { rate: 0.75, label: t.speedSlow, desc: t.speedSlowDesc },
+            { rate: 1.0, label: t.speedNormal, desc: t.speedNormalDesc },
+            { rate: 1.25, label: t.speedFast, desc: t.speedFastDesc },
           ].map((item) => {
             const isSelected = Math.abs(settings.speechRate - item.rate) < 0.05;
             return (
               <button
                 key={item.rate}
                 id={`btn-rate-${item.rate}`}
+                type="button"
                 onClick={() => handleRateChange(item.rate)}
-                className={`min-h-[80px] rounded-[24px] p-3.5 font-black text-center flex flex-col items-center justify-center transition-all active:scale-95 cursor-pointer ${
+                aria-pressed={isSelected}
+                className={`min-h-[76px] rounded-[22px] p-3.5 font-black text-center flex flex-col items-center justify-center transition-all active:scale-95 cursor-pointer ${
                   isSelected
-                    ? 'bg-[#137333] text-white shadow-lg shadow-green-700/25 ring-4 ring-green-500/20'
-                    : 'bg-[#FDFBF7] text-[#1A1A1A] border-2 border-gray-300 hover:border-[#137333] hover:bg-gray-50'
+                    ? 'bg-[#137333] text-white shadow-md ring-4 ring-green-600/20'
+                    : 'bg-[#FDFBF7] text-[#1A1A1A] border-2 border-gray-400 hover:border-[#137333] hover:bg-gray-50'
                 }`}
               >
                 <div className="flex items-center gap-1.5 text-lg font-black">
                   {isSelected && <Check className="w-5 h-5 stroke-[3] shrink-0" />}
                   <span>{item.label}</span>
                 </div>
-                <span className={`text-xs font-bold mt-0.5 ${isSelected ? 'text-white/90' : 'text-gray-500'}`}>
+                <span className={`text-xs font-bold mt-0.5 ${isSelected ? 'text-white' : 'text-gray-700'}`}>
                   {item.desc}
                 </span>
               </button>
@@ -280,49 +284,52 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {/* Test voice button */}
         <button
           id="btn-test-voice-primary"
+          type="button"
           onClick={handleTestVoice}
-          className="w-full min-h-[60px] bg-[#137333] text-white hover:bg-[#0f5c29] font-black text-lg rounded-[20px] flex items-center justify-center gap-3 active:scale-95 transition-all shadow-md shadow-green-600/20 uppercase tracking-wider cursor-pointer"
+          className="w-full min-h-[58px] bg-[#137333] text-white hover:bg-[#0f5c29] font-black text-lg rounded-[20px] flex items-center justify-center gap-3 active:scale-95 transition-all shadow-md cursor-pointer"
         >
           <Play className="w-5 h-5 fill-current" />
-          <span>BẤM NGHE THỬ GIỌNG ĐỌC</span>
+          <span>{t.testVoiceBtn}</span>
         </button>
       </div>
 
       {/* 2. FONT SIZE ADJUSTMENT */}
-      <div className="bg-white border-2 border-gray-200/90 p-6 sm:p-7 rounded-[32px] flex flex-col gap-4 shadow-xs">
+      <div className="bg-white border-2 border-gray-300 p-5 sm:p-7 rounded-[28px] flex flex-col gap-4 shadow-xs">
         <div className="flex items-center gap-3 text-[#1A1A1A]">
-          <Type className="w-7 h-7 text-[#E65F2B]" strokeWidth={2.75} />
-          <h3 className="text-2xl font-black uppercase tracking-tight">Cỡ Chữ Hiển Thị</h3>
+          <Type className="w-7 h-7 text-[#C2410C]" strokeWidth={2.75} />
+          <h3 className="text-xl sm:text-2xl font-black tracking-tight">{t.fontTitle}</h3>
         </div>
 
-        <p className="text-base sm:text-lg font-bold text-gray-600">
-          Chọn kích cỡ chữ phù hợp nhất với mắt của Bác:
+        <p className="text-base sm:text-lg font-bold text-gray-800">
+          {t.fontDesc}
         </p>
 
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { scale: 1.0, label: 'Vừa', desc: '100%' },
-            { scale: 1.15, label: 'Lớn', desc: '115%' },
-            { scale: 1.3, label: 'Rất Lớn', desc: '130%' },
-            { scale: 1.45, label: 'Cực Đại', desc: '145%' },
+            { scale: 1.0, label: t.fontMedium, desc: '100%' },
+            { scale: 1.15, label: t.fontLarge, desc: '115%' },
+            { scale: 1.3, label: t.fontVeryLarge, desc: '130%' },
+            { scale: 1.45, label: t.fontExtraLarge, desc: '145%' },
           ].map((item) => {
             const isSelected = Math.abs(settings.fontSizeScale - item.scale) < 0.05;
             return (
               <button
                 key={item.scale}
                 id={`btn-font-scale-${item.scale}`}
+                type="button"
                 onClick={() => onUpdateSettings({ fontSizeScale: item.scale })}
-                className={`min-h-[72px] rounded-[24px] font-black flex flex-col items-center justify-center p-2.5 transition-all active:scale-95 cursor-pointer select-none ${
+                aria-pressed={isSelected}
+                className={`min-h-[70px] rounded-[22px] font-black flex flex-col items-center justify-center p-2.5 transition-all active:scale-95 cursor-pointer select-none ${
                   isSelected
-                    ? 'bg-[#E65F2B] text-white shadow-lg shadow-orange-500/30 ring-4 ring-[#E65F2B]/30'
-                    : 'bg-[#FDFBF7] text-[#1A1A1A] border-2 border-gray-300 hover:border-[#E65F2B] hover:bg-gray-50'
+                    ? 'bg-[#C2410C] text-white shadow-md ring-4 ring-orange-600/25'
+                    : 'bg-[#FDFBF7] text-[#1A1A1A] border-2 border-gray-400 hover:border-[#C2410C] hover:bg-gray-50'
                 }`}
               >
                 <div className="flex items-center gap-1">
                   {isSelected && <Check className="w-5 h-5 stroke-[3]" />}
-                  <span className="text-xl font-black uppercase tracking-wide">{item.label}</span>
+                  <span className="text-lg font-black">{item.label}</span>
                 </div>
-                <span className={`text-xs font-bold ${isSelected ? 'text-white/90' : 'text-gray-500'}`}>
+                <span className={`text-xs font-bold ${isSelected ? 'text-white' : 'text-gray-700'}`}>
                   {item.desc}
                 </span>
               </button>
@@ -331,32 +338,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Live Font Preview Box */}
-        <div className="bg-[#FDFBF7] border border-gray-200 p-4 rounded-[20px] mt-1">
-          <p className="text-xs uppercase tracking-widest text-[#E65F2B] font-black mb-1">
-            XEM TRƯỚC CỠ CHỮ HIỆN TẠI:
+        <div className="bg-[#FDFBF7] border-2 border-gray-300 p-4 rounded-[20px] mt-1">
+          <p className="text-xs text-[#C2410C] font-black mb-1">
+            {t.fontPreviewLabel}
           </p>
           <p
             style={{ fontSize: `${20 * settings.fontSizeScale}px`, lineHeight: 1.4 }}
             className="font-black text-[#1A1A1A]"
           >
-            "Amlodipine 5mg - Uống 1 viên sau khi ăn sáng"
+            {t.fontPreviewSample}
           </p>
         </div>
       </div>
 
       {/* 3. AUTO-PLAY SOUND TOGGLE */}
-      <div className="bg-white border-2 border-gray-200/90 p-6 sm:p-7 rounded-[32px] flex items-center justify-between gap-4 shadow-xs">
+      <div className="bg-white border-2 border-gray-300 p-5 sm:p-7 rounded-[28px] flex items-center justify-between gap-4 shadow-xs">
         <div>
-          <h3 className="text-xl sm:text-2xl font-black text-[#1A1A1A] uppercase tracking-tight">
-            Tự Động Đọc To
+          <h3 className="text-xl sm:text-2xl font-black text-[#1A1A1A] tracking-tight">
+            {t.autoReadTitle}
           </h3>
-          <p className="text-sm sm:text-base font-bold text-gray-500 mt-0.5">
-            Tự động đọc hướng dẫn thuốc ngay sau khi chụp xong
+          <p className="text-sm sm:text-base font-bold text-gray-700 mt-0.5">
+            {t.autoReadDesc}
           </p>
         </div>
 
         <button
           id="btn-toggle-auto-read"
+          type="button"
+          aria-pressed={settings.autoReadSound}
+          aria-label={settings.autoReadSound ? t.autoReadAriaOn : t.autoReadAriaOff}
           onClick={() => {
             const nextSoundState = !settings.autoReadSound;
             onUpdateSettings({ autoReadSound: nextSoundState });
@@ -365,11 +375,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               speechService.setMuted(true);
             } else {
               speechService.setMuted(false);
+              speechService.primeAudio();
               speechService.playFeedbackSound('beep');
             }
           }}
           className={`w-20 h-11 rounded-full transition-colors relative flex items-center px-1 shrink-0 cursor-pointer ${
-            settings.autoReadSound ? 'bg-[#E65F2B]' : 'bg-gray-300'
+            settings.autoReadSound ? 'bg-[#C2410C]' : 'bg-gray-500'
           }`}
         >
           <div
@@ -384,7 +395,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <div className="bg-[#E6F4EA] border-2 border-[#34A853]/30 p-5 rounded-[24px] flex items-center gap-4 text-center justify-center shadow-xs">
         <Heart className="w-7 h-7 text-red-500 fill-current shrink-0" />
         <p className="text-base text-[#137333] font-bold text-left">
-          ĐọcGiùmTôi được thiết kế với tình yêu thương dành cho ông bà, cha mẹ Việt Nam.
+          {t.aboutText}
         </p>
       </div>
     </div>
